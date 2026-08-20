@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Мой говорящий Шахед — Flappy & прокачка</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; }
+        body {
+            background: linear-gradient(145deg, #1a2a3a, #0e1a24);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        .game-container {
+            background: #2d4a5a;
+            padding: 20px 30px 30px;
+            border-radius: 50px 50px 30px 30px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.7), inset 0 2px 4px rgba(255,255,255,0.1);
+            border-bottom: 6px solid #1f3340;
+            max-width: 700px;
+            width: 100%;
+        }
+        .canvas-wrapper {
+            background: #87CEEB;
+            border-radius: 40px;
+            overflow: hidden;
+            box-shadow: inset 0 0 30px #4a7a9a, 0 10px 20px rgba(0,0,0,0.5);
+            border: 4px solid #b0d4e8;
+            position: relative;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: auto;
+            aspect-ratio: 600/400;
+            cursor: pointer;
+        }
+        .ui-bar {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            margin-top: 16px;
+        }
+        .status-area {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            gap: 8px;
+            background: #1f3340;
+            padding: 10px 18px;
+            border-radius: 40px;
+            box-shadow: inset 0 3px 6px #0e1a24, 0 2px 4px rgba(0,0,0,0.3);
+            color: #e0f0fa;
+            font-weight: 600;
+            font-size: 0.9rem;
+        }
+        .status-area .stat { display: flex; align-items: center; gap: 6px; }
+        .status-area .emoji { font-size: 1.2rem; }
+        .progress-level {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex: 1;
+            min-width: 150px;
+        }
+        .progress-bar {
+            flex: 1;
+            height: 10px;
+            background: #3a5a6a;
+            border-radius: 20px;
+            overflow: hidden;
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.4);
+        }
+        .progress-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #f7d44a, #f5a623);
+            border-radius: 20px;
+            transition: width 0.3s ease;
+        }
+        .level-badge {
+            background: #f5a623;
+            color: #1a2a3a;
+            padding: 2px 12px;
+            border-radius: 30px;
+            font-weight: 700;
+            font-size: 0.9rem;
+            white-space: nowrap;
+        }
+        .button-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            justify-content: center;
+        }
+        .btn {
+            background: #3a5f72;
+            border: none;
+            border-radius: 40px;
+            padding: 8px 18px;
+            font-weight: 700;
+            font-size: 0.9rem;
+            color: #f0faff;
+            box-shadow: 0 4px 0 #1f3340, 0 6px 12px rgba(0,0,0,0.3);
+            transition: all 0.07s ease;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            border: 1px solid #6a90a8;
+        }
+        .btn:active { transform: translateY(4px); box-shadow: 0 2px 0 #1f3340; }
+        .btn:hover { background: #4a7a92; }
+        .btn-feed { background: #e68a2e; border-color: #f5b06b; }
+        .btn-play { background: #4caf84; border-color: #7ed4b0; }
+        .btn-sleep { background: #6b5b95; border-color: #a18bc9; }
+        .btn-pet { background: #d45a6a; border-color: #f08292; }
+        .btn-upgrade { background: #c0392b; border-color: #e74c3c; }
+        .btn-upgrade:disabled { opacity: 0.5; cursor: not-allowed; transform: none; box-shadow: 0 4px 0 #1f3340; }
+        .btn-exit { background: #7f8c8d; border-color: #95a5a6; }
+        .speech-bubble {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(255,255,240,0.95);
+            padding: 10px 24px;
+            border-radius: 40px;
+            font-weight: 700;
+            font-size: 1.3rem;
+            color: #1a2a3a;
+            box-shadow: 0 6px 20px rgba(0,0,0,0.3);
+            border: 2px solid #ffe484;
+            pointer-events: none;
+            white-space: nowrap;
+            opacity: 0;
+            transition: opacity 0.25s ease;
+            backdrop-filter: blur(4px);
+            z-index: 10;
+        }
+        .speech-bubble.show { opacity: 1; }
+        .speech-bubble::after {
+            content: '';
+            position: absolute;
+            bottom: -16px;
+            left: 50%;
+            transform: translateX(-50%);
+            border: 10px solid transparent;
+            border-top-color: rgba(255,255,240,0.95);
+        }
+        .hidden-input { display: none; }
+        .flappy-score {
+            position: absolute;
+            top: 15px;
+            right: 20px;
+            font-size: 2rem;
+            font-weight: 900;
+            color: white;
+            text-shadow: 0 4px 8px rgba(0,0,0,0.6);
+            pointer-events: none;
+            z-index: 5;
+        }
+        @media (max-width: 600px) {
+            .game-container { padding: 12px; }
+            .status-area { font-size: 0.75rem; padding: 8px 12px; }
+            .btn { padding: 6px 12px; font-size: 0.75rem; }
+            .speech-bubble { font-size: 1rem; padding: 6px 16px; top: 10px; }
+        }
+    </style>
+</head>
+<body>
+<div class="game-container">
+    <div class="canvas-wrapper">
+        <canvas id="gameCanvas" width="600" height="400"></canvas>
+        <div id="speechBubble" class="speech-bubble">Привет!</div>
+        <div id="flappyScore" class="flappy-score" style="display:none;">0</div>
+    </div>
+    <div class="ui-bar">
+        <div class="status-area">
+            <span class="stat"><span class="emoji">❤️</span> <span id="happinessDisplay">100</span>%</span>
+            <span class="stat"><span class="emoji">🍔</span> <span id="hungerDisplay">50</span>%</span>
+            <span class="stat"><span class="emoji">😴</span> <span id="energyDisplay">80</span>%</span>
+            <span class="stat"><span class="emoji">⭐</span> <span id="scoreDisplay">0</span> очков</span>
+            <div class="progress-level">
+                <span class="level-badge" id="levelDisplay">Ур.0</span>
+                <div class="progress-bar"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
+            </div>
+        </div>
+        <div class="button-group">
+            <button class="btn btn-pet" id="petBtn">👋 Погладить</button>
+            <button class="btn btn-feed" id="feedBtn">🍔 Покормить</button>
+            <button class="btn btn-play" id="playBtn">🎮 Играть</button>
+            <button class="btn btn-sleep" id="sleepBtn">💤 Спать</button>
+            <button class="btn btn-upgrade" id="upgradeBtn">🚀 Прокачка</button>
+            <button class="btn btn-exit" id="exitFlappyBtn" style="display:none;">❌ Выйти</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // ---------- ИНИЦИАЛИЗАЦИЯ ----------
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const speechBubble = document.getElementById('speechBubble');
+    const flappyScoreEl = document.getElementById('flappyScore');
+
+    // ---------- СОСТОЯНИЕ ----------
+    const state = {
+        // Основные параметры
+        happiness: 100,
+        hunger: 50,
+        energy: 80,
+        isSleeping: false,
+        isPlaying: false,
+        flyOffset: 0,
+        flySpeed: 0.03,
+        rotorAngle: 0,
+        x: 300,
+        y: 200,
+        targetX: 300,
+        targetY: 200,
+        // Прокачка
+        score: 0,
+        level: 0,
+        maxLevel: 10,
+        skinImages: [],    // массив Image для уровней 0..10
+        speechTimeout: null,
+        // Режимы
+        mode: 'main',      // 'main' или 'flappy'
+        // Flappy данные
+        flappy: {
+            y: 200,
+            velocity: 0,
+            gravity: 0.5,
+            jumpPower: -8,
+            pipes: [],
+            score: 0,
+            gameOver: false,
+            pipeWidth: 50,
+            pipeGap: 150,
+            pipeSpeed: 2.5,
+            frameCount: 0,
+            pipeSpawnInterval: 90,
+            bestScore: 0,
+        }
+    };
+
+    // Элементы UI
+    const happinessSpan = document.getElementById('happinessDisplay');
+    const hungerSpan = document.getElementById('hungerDisplay');
+    const energySpan = document.getElementById('energyDisplay');
+    const scoreSpan = document.getElementById('scoreDisplay');
+    const levelSpan = document.getElementById('levelDisplay');
+    const progressFill = document.getElementById('progressFill');
+    const upgradeBtn = document.getElementById('upgradeBtn');
+    const playBtn = document.getElementById('playBtn');
+    const exitFlappyBtn = document.getElementById('exitFlappyBtn');
+
+    // ---------- ЗВУКИ ----------
+    let audioCtx = null;
+    function initAudio() { if (!audioCtx) audioCtx = new(window.AudioContext || window.webkitAudioContext)(); }
+    function playTone(freq, dur, type='sine', vol=0.2) {
+        try {
+            initAudio();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = type;
+            osc.frequency.value = freq;
+            gain.gain.value = vol;
+            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + dur);
+        } catch(e) {}
+    }
+    function soundPet() { playTone(600,0.15); setTimeout(()=>playTone(800,0.12),100); }
+    function soundFeed() { playTone(300,0.2,'square',0.15); setTimeout(()=>playTone(500,0.15,'square',0.12),150); }
+    function soundPlay() { playTone(900,0.1,'sawtooth',0.15); setTimeout(()=>playTone(1100,0.1,'sawtooth',0.15),100); setTimeout(()=>playTone(1300,0.12,'sawtooth',0.12),200); }
+    function soundSleep() { playTone(200,0.6,'sine',0.1); }
+    function soundUpgrade() { playTone(400,0.15); setTimeout(()=>playTone(600,0.15),150); setTimeout(()=>playTone(800,0.2),300); }
+    function soundFlappyJump() { playTone(500,0.1,'sine',0.15); }
+    function soundFlappyDie() { playTone(200,0.4,'sawtooth',0.25); setTimeout(()=>playTone(150,0.4,'sawtooth',0.2),200); }
+    function soundBuzz() { try { initAudio(); const osc=audioCtx.createOscillator(); const gain=audioCtx.createGain(); osc.type='sawtooth'; osc.frequency.value=80+Math.sin(Date.now()/200)*10; gain.gain.value=0.03; osc.connect(gain); gain.connect(audioCtx.destination); osc.start(); osc.stop(audioCtx.currentTime+0.1); } catch(e){} }
+    setInterval(()=>{ if(!state.isSleeping && state.mode==='main') soundBuzz(); }, 300);
+
+    // ---------- РЕЧЬ ----------
+    function speak(text, duration=1500) {
+        if (state.speechTimeout) clearTimeout(state.speechTimeout);
+        speechBubble.textContent = text;
+        speechBubble.classList.add('show');
+        state.speechTimeout = setTimeout(() => speechBubble.classList.remove('show'), duration);
+    }
+
+    // ---------- ОБНОВЛЕНИЕ UI ----------
+    function updateUI() {
+        happinessSpan.textContent = Math.round(state.happiness);
+        hungerSpan.textContent = Math.round(state.hunger);
+        energySpan.textContent = Math.round(state.energy);
+        scoreSpan.textContent = state.score;
+        levelSpan.textContent = `Ур.${state.level}`;
+        const cost = getUpgradeCost();
+        const progress = state.level >= state.maxLevel ? 100 : Math.min(100, (state.score / cost) * 100);
+        progressFill.style.width = progress + '%';
+        upgradeBtn.disabled = (state.level >= state.maxLevel || state.score < cost);
+        upgradeBtn.textContent = state.level >= state.maxLevel ? '🚀 MAX' : `🚀 Прокачка (${cost}⭐)`;
+        // Скрываем/показываем кнопки в зависимости от режима
+        const mainBtns = ['petBtn','feedBtn','sleepBtn','upgradeBtn','playBtn'];
+        const flappyBtns = ['exitFlappyBtn'];
+        if (state.mode === 'flappy') {
+            mainBtns.forEach(id => document.getElementById(id).style.display = 'none');
+            flappyBtns.forEach(id => document.getElementById(id).style.display = 'inline-flex');
+            flappyScoreEl.style.display = 'block';
+        } else {
+            mainBtns.forEach(id => document.getElementById(id).style.display = 'inline-flex');
+            flappyBtns.forEach(id => document.getElementById(id).style.display = 'none');
+            flappyScoreEl.style.display = 'none';
+        }
+    }
+
+    function getUpgradeCost() {
+        return 100 + (state.level * 50);
+    }
+
+    function updateMood() {
+        if (state.isSleeping) { state.mood = 'sleepy'; return; }
+        if (state.hunger < 20) state.mood = 'hungry';
+        else if (state.energy < 20) state.mood = 'sleepy';
+        else if (state.happiness < 30) state.mood = 'angry';
+        else state.mood = 'happy';
+    }
+
+    // ---------- ДОБАВЛЕНИЕ ОЧКОВ ----------
+    function addScore(amount) {
+        if (state.isSleeping) return;
+        state.score += amount;
+        updateUI();
+    }
+
+    // ---------- ПРОКАЧКА ----------
+    function upgrade() {
+        if (state.level >= state.maxLevel) {
+            speak('Достигнут максимум!', 1200);
+            return;
+        }
+        const cost = getUpgradeCost();
+        if (state.score < cost) {
+            speak('Не хватает очков!', 1200);
+            return;
+        }
+        state.score -= cost;
+        state.level++;
+        soundUpgrade();
+        speak(`🎉 Уровень ${state.level}! Новый скин!`, 2000);
+        updateUI();
+    }
+
+    // ---------- ДЕЙСТВИЯ (только в главном режиме) ----------
+    function pet() {
+        if (state.mode !== 'main') return;
+        if (state.isSleeping) { speak('Тише, я сплю...'); return; }
+        soundPet();
+        state.happiness = Math.min(100, state.happiness + 8);
+        state.energy = Math.max(0, state.energy - 2);
+        const phrases = ['Приятно!', 'Ещё!', 'Ах!', 'Хорошо!'];
+        speak(phrases[Math.floor(Math.random() * phrases.length)]);
+        addScore(5);
+        updateMood();
+        updateUI();
+    }
+
+    function feed() {
+        if (state.mode !== 'main') return;
+        if (state.isSleeping) { speak('Я сплю, не мешай...'); return; }
+        soundFeed();
+        state.hunger = Math.min(100, state.hunger + 20);
+        state.happiness = Math.min(100, state.happiness + 5);
+        state.energy = Math.min(100, state.energy + 5);
+        speak('Ням-ням! 🍔');
+        addScore(10);
+        updateMood();
+        updateUI();
+    }
+
+    function sleep() {
+        if (state.mode !== 'main') return;
+        soundSleep();
+        state.isSleeping = !state.isSleeping;
+        if (state.isSleeping) {
+            speak('Спокойной ночи... 💤');
+            state.energy = Math.min(100, state.energy + 30);
+            state.happiness = Math.min(100, state.happiness + 3);
+        } else {
+            speak('Проснулся! ☀️');
+            state.energy = Math.min(100, state.energy + 10);
+        }
+        updateMood();
+        updateUI();
+    }
+
+    // ---------- ЗАПУСК FLAPPY ----------
+    function startFlappy() {
+        if (state.mode === 'flappy') return;
+        const f = state.flappy;
+        f.y = 200;
+        f.velocity = 0;
+        f.pipes = [];
+        f.score = 0;
+        f.gameOver = false;
+        f.frameCount = 0;
+        state.mode = 'flappy';
+        state.isPlaying = false;
+        flappyScoreEl.textContent = '0';
+        updateUI();
+        speak('Flappy Шахед! Кликай чтобы лететь!', 2000);
+    }
+
+    function exitFlappy() {
+        if (state.mode !== 'flappy') return;
+        state.mode = 'main';
+        updateUI();
+        speak('Вернулись в главный режим', 1500);
+    }
+
+    // ---------- ТАЙМЕРЫ (голод, энергия) только в главном режиме ----------
+    setInterval(() => {
+        if (state.mode !== 'main') return;
+        if (!state.isSleeping) {
+            state.hunger = Math.max(0, state.hunger - 1.5);
+            if (state.hunger < 10) speak('Я голоден! Покорми меня!', 1200);
+        }
+        if (!state.isSleeping) {
+            state.energy = Math.max(0, state.energy - 0.6);
+            if (state.energy < 15 && !state.isSleeping) speak('Я хочу спать...', 1200);
+        }
+        if (state.hunger < 20 || state.energy < 20) {
+            state.happiness = Math.max(0, state.happiness - 0.8);
+        } else if (state.happiness < 100) {
+            state.happiness = Math.min(100, state.happiness + 0.3);
+        }
+        updateMood();
+        updateUI();
+    }, 2000);
+
+    // ---------- РИСОВАНИЕ ----------
+    function drawDrone(x, y, sizeScale = 1) {
+        const skinIndex = state.level;
+        if (state.skinImages[skinIndex]) {
+            const img = state.skinImages[skinIndex];
+            const w = 80 * sizeScale, h = 80 * sizeScale;
+            ctx.save();
+            ctx.shadowColor = 'rgba(0,0,0,0.3)';
+            ctx.shadowBlur = 20;
+            ctx.shadowOffsetY = 6;
+            ctx.drawImage(img, x - w/2, y - h/2 + Math.sin(state.flyOffset)*4*sizeScale, w, h);
+            ctx.restore();
+            return;
+        }
+        // Рисованный дрон (заглушка)
+        ctx.fillStyle = '#3a4f5e';
+        ctx.beginPath();
+        ctx.arc(x, y + Math.sin(state.flyOffset)*4*sizeScale, 30*sizeScale, 0, Math.PI*2);
+        ctx.fill();
+        ctx.fillStyle = '#f0f8ff';
+        ctx.font = `${20*sizeScale}px sans-serif`;
+        ctx.fillText('🤖', x-15*sizeScale, y+8*sizeScale);
+    }
+
+    function drawBackground() {
+        const grad = ctx.createLinearGradient(0,0,0,400);
+        grad.addColorStop(0,'#87CEEB');
+        grad.addColorStop(0.7,'#b0daf0');
+        grad.addColorStop(1,'#c8e6f0');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0,0,600,400);
+        ctx.fillStyle = 'rgba(255,255,255,0.4)';
+        for (let i=0; i<4; i++) {
+            const cx = (i*180 + Date.now()*0.003) % 700 - 100;
+            const cy = 30 + i*25 + Math.sin(i*2)*15;
+            ctx.beginPath();
+            ctx.arc(cx, cy, 40+i*8, 0, Math.PI*2);
+            ctx.arc(cx+50, cy-10, 50+i*6, 0, Math.PI*2);
+            ctx.arc(cx+90, cy+5, 35+i*5, 0, Math.PI*2);
+            ctx.fill();
+        }
+        ctx.fillStyle = '#6a9a6a';
+        ctx.fillRect(0,360,600,40);
+        ctx.fillStyle = '#5a8a5a';
+        ctx.fillRect(0,370,600,30);
+        ctx.fillStyle = '#7aaa6a';
+        for (let i=0; i<30; i++) {
+            const gx = i*22 + (Date.now()*0.01)%22;
+            ctx.fillRect(gx, 350+Math.sin(i)*4, 3, 16+Math.sin(i*0.7)*6);
+        }
+    }
+
+    // ---------- ОБНОВЛЕНИЕ FLAPPY ----------
+    function updateFlappy() {
+        const f = state.flappy;
+        if (f.gameOver) return;
+
+        f.velocity += f.gravity;
+        f.y += f.velocity;
+
+        f.frameCount++;
+        if (f.frameCount % f.pipeSpawnInterval === 0) {
+            const minY = 80;
+            const maxY = 300;
+            const pipeY = minY + Math.random() * (maxY - minY);
+            f.pipes.push({
+                x: 600,
+                y: pipeY,
+                passed: false
+            });
+        }
+
+        for (let i = f.pipes.length - 1; i >= 0; i--) {
+            const p = f.pipes[i];
+            p.x -= f.pipeSpeed;
+
+            if (!p.passed && p.x + f.pipeWidth < state.x - 20) {
+                p.passed = true;
+                f.score++;
+                addScore(5);
+                flappyScoreEl.textContent = f.score;
+                playTone(600,0.1,'sine',0.1);
+            }
+
+            if (p.x < -f.pipeWidth) {
+                f.pipes.splice(i, 1);
+            }
+        }
+
+        const droneX = state.x;
+        const droneY = state.y + Math.sin(state.flyOffset)*4;
+        const droneRadius = 25;
+
+        if (droneY < 20 || droneY > 360) {
+            flappyDie();
+            return;
+        }
+
+        for (const p of f.pipes) {
+            const pipeLeft = p.x;
+            const pipeRight = p.x + f.pipeWidth;
+            const gapTop = p.y - f.pipeGap/2;
+            const gapBottom = p.y + f.pipeGap/2;
+            if (droneX + droneRadius > pipeLeft && droneX - droneRadius < pipeRight) {
+                if (droneY - droneRadius < gapTop || droneY + droneRadius > gapBottom) {
+                    flappyDie();
+                    return;
+                }
+            }
+        }
+
+        state.y = f.y;
+    }
+
+    function flappyDie() {
+        const f = state.flappy;
+        if (f.gameOver) return;
+        f.gameOver = true;
+        soundFlappyDie();
+        speak(`Игра окончена! Труб: ${f.score}`, 2000);
+        setTimeout(() => {
+            exitFlappy();
+        }, 2000);
+    }
+
+    // ---------- ОТРИСОВКА FLAPPY ----------
+    function drawFlappy() {
+        const f = state.flappy;
+        ctx.fillStyle = '#87CEEB';
+        ctx.fillRect(0,0,600,400);
+
+        for (const p of f.pipes) {
+            const pipeX = p.x;
+            const pipeY = p.y;
+            const gap = f.pipeGap;
+            const width = f.pipeWidth;
+
+            ctx.fillStyle = '#2d7d3a';
+            ctx.fillRect(pipeX, 0, width, pipeY - gap/2);
+            ctx.fillStyle = '#3a9a4a';
+            ctx.fillRect(pipeX - 5, pipeY - gap/2 - 20, width + 10, 20);
+
+            ctx.fillStyle = '#2d7d3a';
+            ctx.fillRect(pipeX, pipeY + gap/2, width, 400 - (pipeY + gap/2));
+            ctx.fillStyle = '#3a9a4a';
+            ctx.fillRect(pipeX - 5, pipeY + gap/2, width + 10, 20);
+        }
+
+        state.x = 120;
+        drawDrone(state.x, f.y, 0.9);
+
+        ctx.fillStyle = 'white';
+        ctx.font = 'bold 32px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.shadowColor = 'rgba(0,0,0,0.5)';
+        ctx.shadowBlur = 10;
+        ctx.fillText(f.score, 300, 70);
+        ctx.shadowBlur = 0;
+
+        if (f.gameOver) {
+            ctx.fillStyle = 'rgba(0,0,0,0.3)';
+            ctx.fillRect(0,0,600,400);
+            ctx.fillStyle = 'white';
+            ctx.font = 'bold 36px sans-serif';
+            ctx.fillText('GAME OVER', 300, 200);
+            ctx.font = '20px sans-serif';
+            ctx.fillText('Труб: ' + f.score, 300, 250);
+        }
+    }
+
+    // ---------- ГЛАВНЫЙ ЦИКЛ ----------
+    function gameLoop() {
+        if (state.mode === 'flappy') {
+            if (!state.flappy.gameOver) {
+                updateFlappy();
+            }
+            drawFlappy();
+        } else {
+            state.flyOffset += state.flySpeed;
+            state.rotorAngle += 0.3;
+            state.x += (state.targetX - state.x) * 0.04;
+            state.y += (state.targetY - state.y) * 0.04;
+            if (state.isPlaying) {
+                state.targetY = 140 + Math.sin(Date.now()/100)*20;
+            } else if (!state.isSleeping) {
+                if (Math.random() < 0.002) {
+                    state.targetX = 80 + Math.random()*440;
+                    state.targetY = 80 + Math.random()*220;
+                }
+            } else {
+                state.targetY = 280;
+            }
+
+            ctx.clearRect(0,0,600,400);
+            drawBackground();
+            drawDrone(state.x, state.y, 1);
+
+            if (state.isSleeping) {
+                ctx.fillStyle = 'rgba(0,0,0,0.15)';
+                ctx.fillRect(0,0,600,400);
+                ctx.fillStyle = '#f0f8ff';
+                ctx.font = 'bold 28px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.shadowColor = 'rgba(0,0,0,0.5)';
+                ctx.shadowBlur = 20;
+                ctx.fillText('💤 ZZZ', 300, 70);
+                ctx.shadowBlur = 0;
+            }
+        }
+        requestAnimationFrame(gameLoop);
+    }
+
+    // ---------- СОБЫТИЯ ----------
+    canvas.addEventListener('click', (e) => {
+        if (state.mode === 'flappy') {
+            const f = state.flappy;
+            if (f.gameOver) return;
+            f.velocity = state.flappy.jumpPower;
+            soundFlappyJump();
+            return;
+        }
+        const rect = canvas.getBoundingClientRect();
+        const scaleX = canvas.width / rect.width;
+        const scaleY = canvas.height / rect.height;
+        const mouseX = (e.clientX - rect.left) * scaleX;
+        const mouseY = (e.clientY - rect.top) * scaleY;
+        const dx = mouseX - state.x;
+        const dy = mouseY - state.y;
+        if (dx*dx + dy*dy < 2500) {
+            pet();
+        } else {
+            speak('Эй, я тут!');
+            state.targetX = Math.min(560, Math.max(40, mouseX));
+            state.targetY = Math.min(350, Math.max(50, mouseY));
+        }
+    });
+
+    document.addEventListener('keydown', (e) => {
+        if (e.code === 'Space') {
+            e.preventDefault();
+            if (state.mode === 'flappy') {
+                const f = state.flappy;
+                if (f.gameOver) return;
+                f.velocity = state.flappy.jumpPower;
+                soundFlappyJump();
+            }
+        }
+    });
+
+    document.getElementById('petBtn').addEventListener('click', pet);
+    document.getElementById('feedBtn').addEventListener('click', feed);
+    document.getElementById('sleepBtn').addEventListener('click', sleep);
+    document.getElementById('upgradeBtn').addEventListener('click', upgrade);
+    document.getElementById('playBtn').addEventListener('click', startFlappy);
+    document.getElementById('exitFlappyBtn').addEventListener('click', exitFlappy);
+
+    // ---------- ЗАПУСК ----------
+    updateUI();
+    speak('Привет! Я Шахед!', 2000);
+    gameLoop();
+    document.addEventListener('click', initAudio, { once: true });
+</script>
+</body>
+</html>
